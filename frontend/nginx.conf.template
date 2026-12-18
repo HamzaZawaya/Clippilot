@@ -1,0 +1,51 @@
+server {
+  listen ${PORT};
+  server_name _;
+  root /usr/share/nginx/html;
+  client_max_body_size 8g;
+  resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  location /api/clips/ {
+    set $api_backend http://${API_UPSTREAM};
+    proxy_pass $api_backend;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 10s;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_set_header Host $host;
+    proxy_set_header Range $http_range;
+    proxy_set_header If-Range $http_if_range;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  location /api/jobs/upload {
+    set $api_backend http://${API_UPSTREAM};
+    proxy_pass $api_backend;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 10s;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    client_max_body_size 8g;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  location /api/ {
+    set $api_backend http://${API_UPSTREAM};
+    proxy_pass $api_backend;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 10s;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 120s;
+  }
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}

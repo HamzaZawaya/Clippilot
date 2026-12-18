@@ -1,0 +1,10 @@
+ClipPilot uses clip-anything to choose and render clips.
+
+clip-anything
+Copyright (c) 2026 Ship at Midnight
+Licensed under the MIT License.
+https://github.com/shreyassaw5394/clip-anything
+
+ClipPilot does not vendor that source. The worker image installs
+`clip-anything[captions]` from PyPI. ffmpeg and yt-dlp are installed
+separately and keep their own licences.

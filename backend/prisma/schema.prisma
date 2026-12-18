@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// start_time and end_time are seconds into the source video. Null means "whole video".
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  jobs         Job[]
+
+  @@map("users")
+}
+
+model Job {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  sourceUrl   String    @map("source_url")
+  uploaded    Boolean   @default(false)
+  videoTitle  String?   @map("video_title")
+  clipCount   Int       @default(10) @map("clip_count")
+  minDuration Int       @default(15) @map("min_duration")
+  maxDuration Int       @default(45) @map("max_duration")
+  startTime   Int?      @map("start_time")
+  endTime     Int?      @map("end_time")
+  preset      String?
+  status      JobStatus @default(queued)
+  progress    Int       @default(0)
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clips       Clip[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("jobs")
+}
+
+model Clip {
+  id        String   @id @default(uuid())
+  jobId     String   @map("job_id")
+  rank      Int
+  filename  String
+  startSec  Float    @map("start_sec")
+  endSec    Float    @map("end_sec")
+  duration  Float
+  score     Float
+  reason    Json
+  createdAt DateTime @default(now()) @map("created_at")
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, rank])
+  @@map("clips")
+}
+
+enum JobStatus {
+  queued
+  downloading
+  clipping
+  done
+  failed
+
+  @@map("job_status")
+}

@@ -1,0 +1,89 @@
+name: clippilot
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: clippilot
+      POSTGRES_PASSWORD: clippilot
+      POSTGRES_DB: clippilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clippilot -d clippilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: clippilot-backend
+    build: ./backend
+    init: true
+    command: ["node", "dist/server.js"]
+    environment:
+      DATABASE_URL: postgresql://clippilot:clippilot@db:5432/clippilot
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-this-secret}
+      MEDIA_DIR: /data
+      PORT: "3001"
+    volumes:
+      - media:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+
+  worker:
+    image: clippilot-backend
+    build: ./backend
+    init: true
+    command: ["node", "dist/worker.js"]
+    stop_grace_period: 30s
+    environment:
+      DATABASE_URL: postgresql://clippilot:clippilot@db:5432/clippilot
+      MEDIA_DIR: /data
+      JOB_CONCURRENCY: ${JOB_CONCURRENCY:-1}
+      CLIP_WORKERS: ${CLIP_WORKERS:-2}
+    volumes:
+      - media:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const fs=require('fs'); const t=Date.now()-fs.statSync('/tmp/clippilot-worker-heartbeat').mtimeMs; process.exit(t<30000?0:1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:
